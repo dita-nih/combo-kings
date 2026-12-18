@@ -2,7 +2,7 @@
 // input to the engine, and stages the deterministic ?shot= states the
 // screenshots are taken from.
 
-import { createRun, startBattle, playHand, discardCards, buyRelic, nextFloor, scoreHand, stageShot } from './engine.mjs';
+import { createRun, startBattle, playHand, discardCards, buyRelic, applyForge, nextFloor, scoreHand, stageShot } from './engine.mjs';
 import { render } from './render.mjs';
 import { sfx } from './audio.mjs';
 
@@ -72,7 +72,7 @@ function startRun(mode) {
   seedCounter++;
   const dayEl = document.getElementById('daily-day');
   const day = dayEl ? Number(dayEl.value) : 18;
-  state = createRun({ mode, seed: 20261218 + seedCounter * 7919, day });
+  state = createRun({ mode, seed: 20261218 + seedCounter * 7919, day, heat: state.heat ?? 0 });
   startBattle(state);
   sfx.deal();
   draw();
@@ -86,6 +86,8 @@ root.addEventListener('click', (event) => {
   else if (action === 'play') doPlay();
   else if (action === 'discard') doDiscard();
   else if (action === 'buy') { if (buyRelic(state, el.dataset.id)) { sfx.buy(); draw(); } }
+  else if (action === 'forge') { if (applyForge(state, el.dataset.id)) { sfx.buy(); draw(); } }
+  else if (action === 'heat') { state.heat = Number(el.dataset.heat); sfx.click(); draw(); }
   else if (action === 'next-floor') { sfx.deal(); nextFloor(state); draw(); }
   else if (action === 'map') { state.screenBeforeMap = state.screen; state.screen = 'map'; sfx.click(); draw(); }
   else if (action === 'back-battle') { state.screen = 'battle'; sfx.click(); draw(); }

@@ -85,6 +85,24 @@ export function relicById(id) {
   return RELICS.find((r) => r.id === id) ?? null;
 }
 
+// Deck Forge: permanent deck upgrades sold beside the relics. Tempering a
+// suit adds chips to every scoring card of that suit for the rest of the
+// run; Gild and Wild reshape the deck itself; Deep Forge adds a discard to
+// every battle. Tempering stacks, the rest are one-time purchases.
+export const FORGES = [
+  { id: 'temper-spades', name: 'Temper ♠ Spades', price: 70, glyph: '♠', kind: 'suit', suit: 0, text: 'Every scoring ♠ Spade adds +4 Chips, all run. Stacks.' },
+  { id: 'temper-hearts', name: 'Temper ♥ Hearts', price: 70, glyph: '♥', kind: 'suit', suit: 1, text: 'Every scoring ♥ Heart adds +4 Chips, all run. Stacks.' },
+  { id: 'temper-diamonds', name: 'Temper ♦ Diamonds', price: 70, glyph: '♦', kind: 'suit', suit: 2, text: 'Every scoring ♦ Diamond adds +4 Chips, all run. Stacks.' },
+  { id: 'temper-clubs', name: 'Temper ♣ Clubs', price: 70, glyph: '♣', kind: 'suit', suit: 3, text: 'Every scoring ♣ Club adds +4 Chips, all run. Stacks.' },
+  { id: 'gild-card', name: 'Gild a Card', price: 90, glyph: '♟', kind: 'gold', text: 'One more Gold card joins your deck permanently (5 Gold total).' },
+  { id: 'forge-wild', name: 'Forge a Wild', price: 110, glyph: '★', kind: 'wild', text: 'Add a permanent Wild card to your deck.' },
+  { id: 'deep-forge', name: 'Deep Forge', price: 80, glyph: '♣', kind: 'discard', text: '+1 Discard every battle, all run.' },
+];
+
+export function forgeById(id) {
+  return FORGES.find((f) => f.id === id) ?? null;
+}
+
 export const ACHIEVEMENTS = [
   { id: 'first-flush', name: 'First Flush', text: 'Play a Flush.' },
   { id: 'chain-three', name: 'Chain Reaction', text: 'Reach a combo chain of 3.' },

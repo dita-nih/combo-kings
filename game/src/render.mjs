@@ -3,8 +3,8 @@
 // thumbnail size. Each screen is a pure function of the run state.
 
 import { SUITS, RANK_LABEL, HAND_TYPES } from './cards.mjs';
-import { RIVALS, TOWER, RELICS, rivalById, relicById, ACHIEVEMENTS } from './data.mjs';
-import { hasRelic } from './engine.mjs';
+import { RIVALS, TOWER, RELICS, rivalById, relicById, forgeById, ACHIEVEMENTS } from './data.mjs';
+import { hasRelic, rivalIntent, handForecast, forgeSummary } from './engine.mjs';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const num = (n) => Math.round(n).toLocaleString('en-US');
@@ -75,6 +75,26 @@ function bannerHtml(state) {
   return `<div class="banner hit">${esc(r.name.toUpperCase())} ×${r.mult}${chain} — ${num(r.damage)} DAMAGE!</div>`;
 }
 
+// Rival Intent bar: the rival's next attack, forecast in the header —
+// Double Down swings are named, and every intent carries its counter hint.
+function intentHtml(state) {
+  const intent = rivalIntent(state);
+  return `<div class="intent-bar${intent.doubled ? ' danger' : ''}">
+    <span class="intent-label">NEXT ATTACK: ${esc(intent.label)} — ~${num(intent.damage)} DMG</span>
+    <span class="intent-hint">${esc(intent.hint)}</span></div>`;
+}
+
+function heatBadgeHtml(state) {
+  if (!state.heat) return '';
+  return `<span class="heat-badge">HEAT ${state.heat}</span>`;
+}
+
+function forgeChipsHtml(state) {
+  const summary = forgeSummary(state);
+  if (!summary) return '';
+  return `<span class="forge-chip">⚒ FORGE: ${esc(summary)}</span>`;
+}
+
 function battleHtml(state, preview) {
   const b = state.battle;
   const rival = rivalById(b.rivalId);
@@ -90,17 +110,20 @@ function battleHtml(state, preview) {
   const hand = b.hand.map((card, i) => cardHtml(card, {
     index: i, selected: state.selected.includes(i), delay: i * 40,
   })).join('');
+  const forecast = handForecast(state, preview);
   const previewText = preview
-    ? `${preview.name} — ${preview.chips} × ${preview.mult}${preview.chain > 0 ? ` × ${preview.chainMult.toFixed(2)} chain` : ''} = <b>${num(preview.damage)} dmg</b>`
+    ? `${preview.name} — ${preview.chips} × ${preview.mult}${preview.chain > 0 ? ` × ${preview.chainMult.toFixed(2)} chain` : ''} = <b>${num(preview.damage)} dmg</b>${forecast?.lethal ? ' <span class="lethal-tag">LETHAL</span>' : ''}<span class="forecast-line">${esc(forecast?.targetText ?? '')}</span>`
     : 'Select cards to preview the hand';
-  const chainPct = Math.min(100, b.chain * 25);
+  const chainStep = 0.5 + (hasRelic(state, 'combo-crown') ? 0.25 : 0);
+  const chainPct = Math.min(100, b.chain * 20);
   return `<section class="screen battle">
     <header class="rival-panel">
       ${portraitHtml(rival, b.boss)}
       <div class="rival-info">
-        <div class="rival-name">${esc(rival.name)}${spec ? ` <span class="floor-tag">FLOOR ${state.floor}/12</span>` : ' <span class="floor-tag">QUICK DUEL</span>'}</div>
+        <div class="rival-name">${esc(rival.name)}${spec ? ` <span class="floor-tag">FLOOR ${state.floor}/12</span>` : ' <span class="floor-tag">QUICK DUEL</span>'} ${heatBadgeHtml(state)}</div>
         ${hpBarHtml(b.rivalHp, b.rivalMaxHp, 'rival-hp')}
         <div class="rival-rule">${esc(rival.ruleText)}</div>
+        ${intentHtml(state)}
       </div>
       <div class="rival-hand">${cardBackHtml()}${cardBackHtml()}${cardBackHtml()}${cardBackHtml()}${cardBackHtml()}
         <div class="rival-hand-label">RIVAL HAND · ATK ${b.rivalAtk}</div></div>
@@ -109,7 +132,7 @@ function battleHtml(state, preview) {
     <div class="table-center">
       ${bannerHtml(state)}
       <div class="played-row">${played}${b.played.length > 0 ? sparksHtml() : ''}</div>
-      <div class="combo-meter"><span>COMBO CHAIN ×${(1 + b.chain * 0.5).toFixed(1)}</span>
+      <div class="combo-meter"><span>COMBO CHAIN ×${(1 + b.chain * chainStep).toFixed(2).replace(/0$/, '')}</span>
         <div class="combo-track"><div class="combo-fill" style="width:${chainPct}%"></div></div>
         <span>Beat your last hand type to grow it</span></div>
     </div>
@@ -120,6 +143,7 @@ function battleHtml(state, preview) {
         <div class="hud-box">Hands <b>${b.playsLeft}</b></div>
         <div class="hud-box">Discards <b>${b.discardsLeft}</b></div>
         <div class="hud-box">Turn <b>${b.turn}</b></div>
+        ${state.heat ? `<div class="hud-box heat-box">HEAT <b>${state.heat}</b></div>` : ''}
         <button class="mini-btn" data-action="map">TOWER MAP</button>
       </div>
       <div class="hand-row">${hand}</div>
@@ -128,7 +152,7 @@ function battleHtml(state, preview) {
         <button class="big-btn play" data-action="play" ${state.selected.length === 0 ? 'disabled' : ''}>PLAY HAND</button>
         <button class="big-btn discard" data-action="discard" ${state.selected.length === 0 || b.discardsLeft <= 0 ? 'disabled' : ''}>DISCARD</button>
       </div>
-      <div class="relic-row">${relicChipsHtml(state)}</div>
+      <div class="relic-row">${relicChipsHtml(state)}${forgeChipsHtml(state)}</div>
       <div class="log-line">${esc(b.log[b.log.length - 1] ?? '')}</div>
     </div>
     <footer class="mode-strip">
@@ -152,25 +176,41 @@ function shopHtml(state) {
       <button class="big-btn buy" data-action="buy" data-id="${r.id}" ${afford ? '' : 'disabled'}>BUY ◉ ${r.price}</button>
     </div>`;
   }).join('');
-  const wilds = 1 + (hasRelic(state, 'wild-heart') ? 1 : 0);
+  const forgeOffersHtml = (state.forgeShop ?? []).map((id) => {
+    const f = forgeById(id);
+    const afford = state.coins >= f.price;
+    return `<div class="forge-card${afford ? '' : ' poor'}">
+      <div class="forge-glyph">${f.glyph}</div>
+      <div class="forge-body"><div class="forge-name">${esc(f.name)}</div>
+      <div class="forge-text">${esc(f.text)}</div></div>
+      <button class="big-btn buy forge-buy" data-action="forge" data-id="${f.id}" ${afford ? '' : 'disabled'}>FORGE ◉ ${f.price}</button>
+    </div>`;
+  }).join('');
+  const wilds = 1 + (hasRelic(state, 'wild-heart') ? 1 : 0) + state.forge.wildsExtra;
+  const golds = 4 + state.forge.goldsExtra;
+  const forgeActive = forgeSummary(state);
   return `<section class="screen shop">
     <header class="screen-head">
       <h2>RELIC SHOP</h2>
-      <div class="head-sub">Floor ${state.floor} cleared · ◉ <b>${num(state.coins)}</b> coins · HP ${state.hp}/${state.maxHp}</div>
+      <div class="head-sub">Floor ${state.floor} cleared · ◉ <b>${num(state.coins)}</b> coins · HP ${state.hp}/${state.maxHp}${state.heat ? ` · <span class="heat-badge">HEAT ${state.heat}</span>` : ''}</div>
     </header>
     ${state.unlockNote ? `<div class="unlock-note">NEW RELICS UNLOCKED: ${esc(state.unlockNote)}</div>` : ''}
     <div class="shop-row">${offers || '<div class="played-empty">Sold out — climb on.</div>'}</div>
+    <div class="forge-section">
+      <div class="forge-title">⚒ DECK FORGE — permanent deck upgrades${forgeActive ? ` <span class="forge-active">ACTIVE: ${esc(forgeActive)}</span>` : ''}</div>
+      <div class="forge-row">${forgeOffersHtml || '<div class="played-empty">Forge sold out — climb on.</div>'}</div>
+    </div>
     <div class="shop-mid">
       <div class="ladder-title">HAND LADDER — chips × mult before your cards add theirs</div>
       <div class="ladder">${HAND_TYPES.slice(1).map((h) =>
         `<span class="ladder-chip">${esc(h.name)} <b>${h.chips}×${h.mult}</b></span>`).join('')}</div>
-      <div class="ladder-note">Relics stack for the whole run. Stronger stock unlocks on floors 5 and 9 — 18 relics in all.</div>
+      <div class="ladder-note">Relics and forges stack for the whole run. Stronger relic stock unlocks on floors 5 and 9 — 18 relics in all.</div>
     </div>
     <div class="shop-bottom">
       <div class="deck-summary">
         <h3>YOUR DECK</h3>
-        <div class="deck-line"><span>${52 + wilds} cards</span><span>★ ${wilds} Wild</span><span class="gold-t">4 Gold ×2</span><span class="bomb-t">2 Bomb +60</span></div>
-        <div class="relic-row">${relicChipsHtml(state)}</div>
+        <div class="deck-line"><span>${52 + wilds} cards</span><span>★ ${wilds} Wild</span><span class="gold-t">${golds} Gold ×2</span><span class="bomb-t">2 Bomb +60</span></div>
+        <div class="relic-row">${relicChipsHtml(state)}${forgeChipsHtml(state)}</div>
       </div>
       <button class="big-btn play climb" data-action="next-floor">CLIMB TO FLOOR ${state.floor + 1} ➤</button>
     </div>
@@ -205,8 +245,9 @@ function mapHtml(state) {
           <div>HP <b>${state.hp}/${state.maxHp}</b></div>
           <div>Coins <b>◉ ${num(state.coins)}</b></div>
           <div>Floors cleared <b>${state.stats.floorsCleared}/12</b></div>
+          ${state.heat ? `<div>Heat <b>${state.heat} (score ×${(1 + 0.25 * state.heat).toFixed(2).replace(/0$/, '')})</b></div>` : ''}
         </div>
-        <div class="relic-row">${relicChipsHtml(state)}</div>
+        <div class="relic-row">${relicChipsHtml(state)}${forgeChipsHtml(state)}</div>
         <div class="counter-guide">
           <h4>COUNTER GUIDE</h4>
           ${RIVALS.map((r) => `<div><b>${esc(r.name)}</b> — ${esc(r.ruleText.split(' — ')[1] ?? r.ruleText)}</div>`).join('')}
@@ -224,9 +265,11 @@ function endHtml(state, won) {
     const a = ACHIEVEMENTS.find((x) => x.id === id);
     return a ? `<span class="ach-chip">★ ${esc(a.name)}</span>` : '';
   }).join('');
+  const forgeActive = forgeSummary(state);
   return `<section class="screen end ${won ? 'win' : 'lose'}">
     ${won ? sparksHtml() : ''}
     <div class="end-banner">${won ? 'VICTORY!' : 'DEFEAT'}</div>
+    ${won && state.heat ? `<div class="heat-cleared">HEAT ${state.heat} CLEARED — score ×${(1 + 0.25 * state.heat).toFixed(2).replace(/0$/, '')}</div>` : ''}
     <div class="grade-box"><div class="grade-label">RUN GRADE</div><div class="grade-letter">${state.grade ?? 'C'}</div></div>
     <div class="score-rows">
       <div><span>Floors cleared</span><b>${s.floorsCleared} / 12</b></div>
@@ -235,6 +278,7 @@ function endHtml(state, won) {
       <div><span>Total damage</span><b>${num(s.totalDamage)}</b></div>
       <div><span>Best combo chain</span><b>×${s.bestChain}</b></div>
       <div><span>HP remaining</span><b>${state.hp} / ${state.maxHp}</b></div>
+      ${forgeActive ? `<div><span>Deck Forge</span><b>${esc(forgeActive)}</b></div>` : ''}
       <div><span>Final score</span><b>${num(state.score)}</b></div>
     </div>
     ${state.unlockNote ? `<div class="unlock-note">UNLOCKED: ${esc(state.unlockNote)}</div>` : ''}
@@ -249,9 +293,11 @@ function endHtml(state, won) {
 function titleHtml(state) {
   const rivals = RIVALS.map((r) => `<div class="title-rival">${portraitHtml(r, r.id === 'null')}
     <div>${esc(r.name)}</div></div>`).join('');
+  const heatPicker = [0, 1, 2, 3].map((h) =>
+    `<button class="heat-btn${state.heat === h ? ' on' : ''}" data-action="heat" data-heat="${h}">HEAT ${h}${h > 0 ? ` · score ×${(1 + 0.25 * h).toFixed(2).replace(/0$/, '')}` : ''}</button>`).join('');
   return `<section class="screen title">
     <div class="title-logo">COMBO<span>KINGS</span></div>
-    <div class="title-sub">Poker-hand card battler · 12-floor tower · 6 AI rivals · 18 relics</div>
+    <div class="title-sub">Poker-hand card battler · 12-floor tower · 6 AI rivals with intents · 18 relics · Deck Forge · Heat levels</div>
     <div class="title-cards">
       ${cardHtml({ rank: 14, suit: 0, special: null }, {})}
       ${cardHtml({ rank: 13, suit: 0, special: 'gold' }, {})}
@@ -260,7 +306,8 @@ function titleHtml(state) {
       ${cardHtml({ rank: 10, suit: 0, special: null }, {})}
     </div>
     <div class="title-how">Hold 8 cards. Play up to 5 as a poker hand — chips × mult is your damage.
-      Beat your last hand type to grow the combo chain. Spend winnings on relics. Dethrone KING NULL on floor 12.</div>
+      Beat your last hand type to grow the combo chain. Watch each rival's next-attack intent, forge your deck between floors, and dethrone KING NULL on floor 12.</div>
+    <div class="title-heat"><span class="heat-label">HEAT — rival HP +25% &amp; ATK +2 per level, score ×1.25 per level</span><div class="heat-row">${heatPicker}</div></div>
     <div class="title-modes">
       <button class="big-btn play" data-action="start-tower">TOWER RUN</button>
       <button class="big-btn" data-action="start-quick">QUICK DUEL</button>
