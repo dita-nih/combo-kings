@@ -1,4 +1,10 @@
+[![make.fun · best-card-game-20261218-0000](https://make.fun/badge/best-card-game-20261218-0000.svg)](https://make.fun/bounty/best-card-game-20261218-0000?utm_source=github&utm_medium=readme&utm_campaign=best-card-game-20261218-0000)
+[![rank](https://make.fun/badge/best-card-game-20261218-0000/dita-nih/combo-kings/rank.svg)](https://make.fun/bounty/best-card-game-20261218-0000/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-card-game-20261218-0000)
+[![reward](https://make.fun/badge/best-card-game-20261218-0000/dita-nih/combo-kings/reward.svg)](https://make.fun/bounty/best-card-game-20261218-0000?utm_source=github&utm_medium=readme&utm_campaign=best-card-game-20261218-0000)
+
 # COMBO KINGS — Poker-Hand Card Battler · 12-Floor Tower, 6 AI Rivals, 18 Relics, Wilds & Combo Chains, Daily Seed & S-Grade Runs
+
+Entry for the [make.fun “Make the best card game” bounty](https://make.fun/bounty/best-card-game-20261218-0000).
 
 A roguelike card battler. You hold 8 cards and play up to 5 of them as a poker
 hand; the hand's chips × multiplier is the damage you deal to the rival across
