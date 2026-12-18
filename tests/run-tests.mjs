@@ -12,6 +12,7 @@ import { RIVALS, TOWER, RELICS } from '../game/src/data.mjs';
 import {
   createRun, startBattle, playHand, discardCards, scoreHand, rivalAttack,
   shopOffers, buyRelic, nextFloor, gradeRun, stageShot,
+  rivalIntent, handForecast, forgeOffers, applyForge, forgeSummary,
 } from '../game/src/engine.mjs';
 
 let passed = 0;
@@ -181,18 +182,123 @@ function battleState(rivalId = 'vexa', relics = []) {
   check('strong run grades S', gradeRun(graded) === 'S');
 }
 
+// ---- v2: rival intent ----
+{
+  const vexa = battleState('vexa');
+  const i1 = rivalIntent(vexa);
+  check('intent: first swing is a plain strike', i1.doubled === false && i1.damage === vexa.battle.rivalAtk + 2);
+  vexa.battle.rivalTurns = 2;
+  const i3 = rivalIntent(vexa);
+  check('intent: Vexa Double Down on swing 3', i3.doubled === true && i3.label.includes('DOUBLE DOWN') && i3.damage === (vexa.battle.rivalAtk + 2) * 2);
+  vexa.battle.rivalTurns = 5;
+  check('intent: Double Down again on swing 6', rivalIntent(vexa).doubled === true);
+  const skin = battleState('vexa', ['stone-skin']);
+  skin.battle.rivalTurns = 2;
+  check('intent: stone skin lowers forecast', rivalIntent(skin).damage === Math.round((skin.battle.rivalAtk + 2) * 2 * 0.8));
+  const cogs = battleState('cogs');
+  check('intent: plated hint warns about small hits', rivalIntent(cogs).hint.includes('100'));
+  const nul = battleState('null');
+  nul.battle.voidSuit = 0;
+  check('intent: null hint says rotate suits', rivalIntent(nul).hint.toLowerCase().includes('rotate'));
+}
+
+// ---- v2: deck forge ----
+{
+  const s = createRun({ mode: 'tower', seed: 31 });
+  s.floor = 8;
+  s.coins = 500;
+  s.forgeShop = forgeOffers(s);
+  check('forge offers 3 upgrades', s.forgeShop.length === 3 && s.forgeShop.includes('temper-clubs') && s.forgeShop.includes('gild-card'));
+  const before = scoreHand(battleState(), [c(9, 3), c(9, 0)]);
+  check('forge: buy temper-clubs', applyForge(s, 'temper-clubs') === true && s.coins === 430 && s.forge.suitBonus[3] === 4);
+  s.relics = [];
+  startBattle(s);
+  const after = scoreHand(s, [c(9, 3), c(9, 0)]);
+  check('forge: tempered suit adds +4 chips', after.chips === before.chips + 4, `${before.chips} -> ${after.chips}`);
+  s.forgeShop = forgeOffers(s);
+  check('forge: buy gild-card', applyForge(s, 'gild-card') === true && s.forge.goldsExtra === 1);
+  startBattle(s);
+  const golds = s.battle.deck.concat(s.battle.hand).filter((x) => x.special === 'gold').length;
+  check('forge: gilded deck holds 5 golds', golds === 5, `${golds}`);
+  check('forge: one-time forge cannot rebuy', applyForge(s, 'gild-card') === false);
+  s.forgeShop = ['forge-wild'];
+  s.coins = 500;
+  check('forge: buy forge-wild', applyForge(s, 'forge-wild') === true && s.forge.wildsExtra === 1);
+  startBattle(s);
+  const wilds = s.battle.deck.concat(s.battle.hand).filter((x) => x.special === 'wild').length;
+  check('forge: deck holds 2 wilds after forge', wilds === 2, `${wilds}`);
+  s.forgeShop = ['deep-forge'];
+  check('forge: buy deep-forge', applyForge(s, 'deep-forge') === true && s.forge.discardsExtra === 1);
+  startBattle(s);
+  check('forge: deep forge adds a discard', s.battle.discardsLeft === 4);
+  check('forge: summary lists active forges', forgeSummary(s).includes('♣ +4') && forgeSummary(s).includes('+1 Gold') && forgeSummary(s).includes('+1 Wild'));
+  const broke = createRun({ mode: 'tower' });
+  broke.forgeShop = ['temper-spades'];
+  broke.coins = 10;
+  check('forge: cannot buy without coins', applyForge(broke, 'temper-spades') === false && broke.forge.suitBonus[0] === 0);
+}
+
+// ---- v2: heat levels ----
+{
+  const h0 = createRun({ mode: 'tower', seed: 7 });
+  startBattle(h0);
+  const h2 = createRun({ mode: 'tower', seed: 7, heat: 2 });
+  startBattle(h2);
+  check('heat: rival HP scales +25% per level', h2.battle.rivalMaxHp === Math.round(h0.battle.rivalMaxHp * 1.5), `${h0.battle.rivalMaxHp} -> ${h2.battle.rivalMaxHp}`);
+  check('heat: rival ATK +2 per level', h2.battle.rivalAtk === h0.battle.rivalAtk + 4);
+  check('heat: default run is heat 0', h0.heat === 0);
+  check('heat: clamped to 3', createRun({ heat: 9 }).heat === 3);
+  const graded0 = createRun({ mode: 'tower' });
+  const graded3 = createRun({ mode: 'tower', heat: 3 });
+  for (const g of [graded0, graded3]) {
+    g.stats = { handsPlayed: 40, totalDamage: 18000, bestDamage: 2400, bestHandType: 9, floorsCleared: 12, discardsUsed: 10, bestChain: 4, coinsEarned: 900 };
+    g.hp = 70;
+    g.coins = 400;
+    g.screen = 'win';
+    gradeRun(g);
+  }
+  check('heat: score scales by 1 + 0.25×heat', graded3.score === Math.round(graded0.score * 1.75), `${graded0.score} -> ${graded3.score}`);
+}
+
+// ---- v2: hand forecast ----
+{
+  const s = battleState();
+  s.battle.lastType = 5;
+  s.battle.chain = 2;
+  const preview = scoreHand(s, [c(9, 0), c(9, 1), c(9, 2)]);
+  const f = handForecast(s, preview);
+  check('forecast: names the chain target', f.targetText.includes('FULL HOUSE') && f.targetText.includes('×2.5'), f.targetText);
+  s.battle.rivalHp = preview.damage;
+  check('forecast: lethal at exactly rival HP', handForecast(s, preview).lethal === true);
+  s.battle.rivalHp = preview.damage + 1;
+  check('forecast: not lethal one HP short', handForecast(s, preview).lethal === false);
+  const crowned = battleState('vexa', ['combo-crown']);
+  crowned.battle.lastType = 1;
+  crowned.battle.chain = 1;
+  const cf = handForecast(crowned, scoreHand(crowned, [c(8, 0), c(8, 1)]));
+  check('forecast: crown raises next chain mult', cf.nextChainMult === 2.5 && cf.targetText.includes('TWO PAIR'), cf.targetText);
+  check('forecast: null without preview', handForecast(s, null) === null);
+}
+
 // ---- screenshot staging ----
 {
   const cover = stageShot('cover');
-  check('cover staged: floor 7 battle with flush played',
-    cover.screen === 'battle' && cover.floor === 7 && cover.battle.played.length === 5 && cover.battle.lastResult.damage === 1280);
-  check('cover staged: 8-card hand, selection raised', cover.battle.hand.length === 8 && cover.selected.length >= 2);
+  check('cover staged: floor 12 boss, royal flush landed',
+    cover.screen === 'battle' && cover.floor === 12 && cover.battle.boss === true
+    && cover.battle.lastResult.name === 'Royal Flush' && cover.battle.lastResult.damage === 17703
+    && cover.battle.lastResult.chainMult === 3.5);
+  check('cover staged: banner math is real', cover.battle.lastResult.chips * cover.battle.lastResult.mult * cover.battle.lastResult.chainMult === cover.battle.lastResult.damage);
+  check('cover staged: rival nearly down, heat 2', cover.battle.rivalHp === 697 && cover.heat === 2 && cover.relics.length === 5);
+  const coverPreview = scoreHand(cover, cover.selected.map((i) => cover.battle.hand[i]));
+  check('cover staged: selected hand previews LETHAL', handForecast(cover, coverPreview).lethal === true);
+  check('cover staged: intent visible with counter hint', rivalIntent(cover).hint.toLowerCase().includes('rotate'));
   const shop = stageShot('shop');
-  check('shop staged: 3 offers', shop.screen === 'shop' && shop.shop.length === 3);
+  check('shop staged: 3 relic offers + 3 forge offers', shop.screen === 'shop' && shop.shop.length === 3 && shop.forgeShop.length === 3);
+  check('shop staged: forge active summary', forgeSummary(shop).includes('♠ +4'));
   const map = stageShot('map');
-  check('map staged: floor 7 of 12', map.screen === 'map' && map.floor === 7 && map.stats.floorsCleared === 6);
+  check('map staged: floor 7 of 12 at heat 2', map.screen === 'map' && map.floor === 7 && map.stats.floorsCleared === 6 && map.heat === 2);
   const win = stageShot('win');
-  check('win staged: grade S', win.screen === 'win' && win.grade === 'S' && win.stats.floorsCleared === 12);
+  check('win staged: grade S at heat 2', win.screen === 'win' && win.grade === 'S' && win.stats.floorsCleared === 12 && win.heat === 2);
 }
 
 // ---- hand-in: two runs, byte-identical dossier, caps ----
@@ -218,6 +324,18 @@ function jpegSize(buf) {
   const d1 = readFileSync(join(out1, 'dossier.json'));
   const d2 = readFileSync(join(out2, 'dossier.json'));
   check('two runs produce byte-identical dossier', d1.equals(d2));
+  // The v1 failure mode: the grader runs main.ts from a foreign working
+  // directory. The v2 program resolves sources from its own file location,
+  // so a run launched from the system temp directory must produce the very
+  // same dossier bytes.
+  const outForeign = mkdtempSync(join(tmpdir(), 'ck-foreign-'));
+  execFileSync('node', [join(process.cwd(), 'main.ts')], {
+    cwd: tmpdir(),
+    env: { ...process.env, MAKEFUN_OUTPUT_DIR: outForeign },
+  });
+  const dForeign = readFileSync(join(outForeign, 'dossier.json'));
+  check('foreign-CWD run produces identical dossier', dForeign.equals(d1));
+  check('foreign-CWD run ships the game', readFileSync(join(outForeign, 'game', 'index.html')).length > 0);
   check('dossier under 1.5 MiB', d1.length < 1572864, `${d1.length}`);
   check('hand-in runs fast', elapsed < 10000, `${elapsed}ms`);
   const shots = readdirSync(join(out1, 'screenshots')).filter((f) => f.endsWith('.jpg'));
