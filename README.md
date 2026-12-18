@@ -2,19 +2,27 @@
 [![rank](https://make.fun/badge/best-card-game-20261218-0000/dita-nih/combo-kings/rank.svg)](https://make.fun/bounty/best-card-game-20261218-0000/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-card-game-20261218-0000)
 [![reward](https://make.fun/badge/best-card-game-20261218-0000/dita-nih/combo-kings/reward.svg)](https://make.fun/bounty/best-card-game-20261218-0000?utm_source=github&utm_medium=readme&utm_campaign=best-card-game-20261218-0000)
 
-# COMBO KINGS — Poker-Hand Card Battler · 12-Floor Tower, 6 AI Rivals, 18 Relics, Wilds & Combo Chains, Daily Seed & S-Grade Runs
+# COMBO KINGS — Poker-Hand Card Battler · 12-Floor Tower, 6 AI Rivals with Intents, 18 Relics, Deck Forge, Heat Levels, Wilds, Combo Chains & S-Grade Runs
 
 Entry for the [make.fun “Make the best card game” bounty](https://make.fun/bounty/best-card-game-20261218-0000).
 
 A roguelike card battler. You hold 8 cards and play up to 5 of them as a poker
 hand; the hand's chips × multiplier is the damage you deal to the rival across
-the table. Climb a 12-floor tower, spend your winnings on relics between
-floors, and dethrone KING NULL at the top.
+the table. Climb a 12-floor tower, read each rival's next-attack intent,
+spend your winnings on relics and permanent deck forges between floors, turn
+up the Heat for a bigger score, and dethrone KING NULL at the top.
 
 ## How to play
 
 - Pick up to 5 of your 8 cards (click, tap, or keys 1–8) and press PLAY HAND
-  (Enter). The preview shows the hand and its exact damage before you commit.
+  (Enter). The preview shows the hand and its exact damage before you commit,
+  flags **LETHAL** when the hit already covers the rival's remaining HP, and
+  forecasts the combo chain: which hand type to beat next and the multiplier
+  it would reach.
+- **Rival Intent:** the battle header always forecasts the rival's next
+  attack — exact label (Vexa's DOUBLE DOWN ×2 is called out by name), damage
+  estimate, and a one-line counter hint — so every turn is a decision, not a
+  surprise.
 - All ten poker hands score: High Card, Pair, Two Pair, Three of a Kind,
   Straight, Flush, Full House, Four of a Kind, Straight Flush, Royal Flush.
   Damage = (hand chips + scoring-card chips) × hand multiplier × combo chain.
@@ -34,6 +42,10 @@ floors, and dethrone KING NULL at the top.
 - **Quick Duel** — one rival, one battle, graded on the spot.
 - **Daily Seed** — pick a day from 1 to 30; the same day always deals the
   same tower, shuffles and shop, so runs are directly comparable.
+- **Heat 0–3** — a difficulty dial on the title screen. Each Heat level
+  raises every rival's HP by 25% and attack by 2, and multiplies the final
+  score by ×1.25 (Heat 3 = ×1.75). Clearing the tower shows HEAT n CLEARED;
+  Heat 0 is the standard run.
 
 ## The six rivals (each with a readable rule to counter)
 
@@ -64,12 +76,25 @@ attacks −20%), Mirror Suit (Two Pair +30 Chips), Straight Shooter (Straight
 +2 Mult), House Edge (+10% all damage), Phoenix Feather (revive once at 50
 HP), Golden Deck (Gold triples).
 
+## The Deck Forge: permanent deck upgrades
+
+Below the relics, the forge sells three upgrades that reshape your deck for
+the rest of the run: **Temper** a suit (◉70, every scoring card of that suit
+adds +4 Chips; stacks, and the offered suit rotates by floor), **Gild a
+Card** (◉90, a fifth Gold card joins the deck), and **Forge a Wild** (◉110,
+a permanent Wild) or **Deep Forge** (◉80, +1 Discard every battle). Active
+forges are listed in the battle, shop, map and victory screens, and they
+feed straight into hand scoring — a tempered suit lifts every flush you
+build around it.
+
 ## Progression
 
 Runs are graded S/A/B/C from floors cleared, damage dealt, best hit, HP
-remaining and coins banked. Eight achievements track milestones (First
-Flush, Chain Reaction, Boss Slayer, Royalty, Heavy Hitter, Combo King,
-S-Grade Run, Relic Hoard). Win and defeat screens break the run down in full.
+remaining and coins banked, multiplied by your Heat level (×1.25 per level).
+Eight achievements track milestones (First Flush, Chain Reaction, Boss
+Slayer, Royalty, Heavy Hitter, Combo King, S-Grade Run, Relic Hoard). Win
+and defeat screens break the run down in full, including the HEAT n CLEARED
+banner and the forge summary on a victory.
 
 ## Presentation
 
